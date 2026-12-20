@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Media & Archive Gateway</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; background: #f8fafc; color: #0f172a; }
+    h1 { margin-bottom: 24px; }
+    section { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 20px; max-width: 900px; }
+    h2 { margin-top: 0; font-size: 20px; }
+    select { padding: 8px 12px; font-size: 15px; margin-bottom: 16px; }
+    video, audio { max-width: 100%; display: none; }
+    label { display: block; margin: 6px 0; }
+    button { padding: 10px 18px; font-size: 15px; background: #4f46e5; color: #fff; border: none; border-radius: 8px; cursor: pointer; margin-top: 12px; }
+    button:hover { background: #4338ca; }
+  </style>
+</head>
+<body>
+  <h1>Медиа и файловый шлюз</h1>
+
+  <section>
+    <h2>Плеер</h2>
+    <select id="mediaSelect"></select>
+    <div>
+      <video id="videoPlayer" controls></video>
+      <audio id="audioPlayer" controls></audio>
+    </div>
+  </section>
+
+  <section>
+    <h2>Архив файлов</h2>
+    <form id="archiveForm" method="GET" action="/api/archive">
+      <div id="filesList"></div>
+      <button type="submit">Скачать ZIP</button>
+    </form>
+  </section>
+
+  <script>
+    async function loadMedia() {
+      const res = await fetch('/api/media');
+      const items = await res.json();
+      const select = document.getElementById('mediaSelect');
+      select.innerHTML = '';
+
+      items.forEach((item) => {
+        const opt = document.createElement('option');
+        opt.value = item.name;
+        opt.textContent = `${item.name} (${(item.size / 1024 / 1024).toFixed(2)} МБ)`;
+        select.appendChild(opt);
+      });
+
+      if (items.length > 0) {
+        select.dispatchEvent(new Event('change'));
+      }
+    }
+
+    function updatePlayer() {
+      const select = document.getElementById('mediaSelect');
+      const name = select.value;
+      if (!name) return;
+
+      const url = '/api/stream/' + encodeURIComponent(name);
+      const ext = name.split('.').pop().toLowerCase();
+
+      const video = document.getElementById('videoPlayer');
+      const audio = document.getElementById('audioPlayer');
+
+      if (['mp4', 'webm', 'ogg'].includes(ext)) {
+        video.style.display = 'block';
+        audio.style.display = 'none';
+        video.src = url;
+        audio.pause();
+        video.load();
+      } else {
+        audio.style.display = 'block';
+        video.style.display = 'none';
+        audio.src = url;
+        video.pause();
+        audio.load();
+      }
+    }
+
+    async function loadFiles() {
+      const res = await fetch('/api/files');
+      const files = await res.json();
+      const list = document.getElementById('filesList');
+      list.innerHTML = '';
+
+      if (files.length === 0) {
+        list.textContent = 'Нет файлов в папке files/';
+        return;
+      }
+
+      files.forEach((f) => {
+        const label = document.createElement('label');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.name = 'files';
+        cb.value = f.name;
+
+        const span = document.createElement('span');
+        span.textContent = ` ${f.name} (${(f.size / 1024).toFixed(1)} КБ)`;
+
+        label.appendChild(cb);
+        label.appendChild(span);
+        list.appendChild(label);
+      });
+    }
+
+    document.getElementById('mediaSelect').addEventListener('change', updatePlayer);
+    loadMedia();
+    loadFiles();
+  </script>
+</body>
+</html>
